@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>URBATEC Control</title>
+
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-storage.js"></script>
+
+<style>
+body{font-family:Arial;background:#0f172a;color:white;}
+.container{max-width:900px;margin:auto;padding:20px;}
+.section{background:#1e293b;padding:15px;margin:10px;border-radius:10px;}
+button{background:#22c55e;color:white;padding:10px;border:none;border-radius:5px;}
+.hidden{display:none;}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<!-- LOGIN -->
+<div id="login">
+<h2>Login</h2>
+<input id="email" placeholder="Email">
+<input id="password" type="password" placeholder="Password">
+<button onclick="login()">Ingresar</button>
+</div>
+
+<!-- PANEL -->
+<div id="panel" class="hidden">
+<h2>Asistencia</h2>
+
+<button onclick="ubicacion()">Validar Ubicación</button>
+<p id="estado"></p>
+
+<video id="video" autoplay width="300"></video>
+<button onclick="camara()">Activar cámara</button>
+<button onclick="foto()">Tomar foto</button>
+
+<h3>Checklist</h3>
+<div id="checklist"></div>
+
+<button onclick="guardar()">Guardar</button>
+
+</div>
+
+</div>
+
+<script>
+
+// 🔥 CONFIGURACIÓN FIREBASE
+const firebaseConfig = {
+  apiKey: "PEGA_AQUI",
+  authDomain: "PEGA_AQUI",
+  projectId: "PEGA_AQUI",
+  storageBucket: "PEGA_AQUI",
+  appId: "PEGA_AQUI"
+};
+
+firebase.initializeApp(firebaseConfig);
+
+const auth = firebase.auth();
+const db = firebase.firestore();
+const storage = firebase.storage();
+
+// 🔐 LOGIN
+function login(){
+auth.signInWithEmailAndPassword(email.value,password.value)
+.then(()=>{
+loginDiv.style.display="none";
+panel.classList.remove("hidden");
+})
+.catch(()=>alert("Error login"));
+}
+
+// 📍 UBICACIÓN
+let ok=false;
+function ubicacion(){
+navigator.geolocation.getCurrentPosition(pos=>{
+let lat=pos.coords.latitude;
+let lon=pos.coords.longitude;
+
+let refLat=-12.0464;
+let refLon=-77.0428;
+
+let d=Math.sqrt((lat-refLat)**2+(lon-refLon)**2);
+
+if(d<0.01){
+ok=true;
+estado.innerText="OK ubicación";
+}else estado.innerText="Fuera zona";
+});
+}
+
+// 📸 CÁMARA
+let video=document.getElementById("video");
+
+function camara(){
+navigator.mediaDevices.getUserMedia({video:true})
+.then(s=>video.srcObject=s);
+}
+
+let imagen=null;
+
+function foto(){
+let canvas=document.createElement("canvas");
+canvas.width=300;
+canvas.height=200;
+canvas.getContext("2d").drawImage(video,0,0);
+imagen=canvas.toDataURL("image/png");
+alert("Foto tomada");
+}
+
+// 📋 CHECKLIST
+const items=[
+"Iluminación","Orden","Ventilación","Filtraciones",
+"Bombas","Tablero","Cisterna","Extintores"
+];
+
+items.forEach(i=>{
+checklist.innerHTML+=`
+<p>${i}
+<select>
+<option>OK</option>
+<option>OBS</option>
+<option>FALLA</option>
+</select>
+</p>`;
+});
+
+// 💾 GUARDAR
+function guardar(){
+
+if(!ok){alert("Ubicación requerida");return;}
+if(!imagen){alert("Foto requerida");return;}
+
+let fileRef = storage.ref("fotos/"+Date.now()+".png");
+
+fileRef.putString(imagen,'data_url').then(snapshot=>{
+snapshot.ref.getDownloadURL().then(url=>{
+
+let data={
+usuario:auth.currentUser.email,
+fecha:new Date(),
+foto:url
+};
+
+db.collection("asistencia").add(data);
+
+alert("Guardado en la nube ✅");
+
+});
+});
+}
+
+</script>
+
+</body>
+</html>
